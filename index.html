@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="RecipeMatch">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>RecipeMatch</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;}
+  :root{
+    --green:#22c55e;--green-dark:#16a34a;--green-light:#dcfce7;
+    --red:#ef4444;--red-light:#fee2e2;
+    --gray:#f4f4f5;--gray-mid:#d4d4d8;--gray-dark:#71717a;
+    --text:#18181b;--text-sub:#71717a;
+    --radius:20px;--card-shadow:0 4px 32px rgba(0,0,0,0.10);
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-bot:env(safe-area-inset-bottom,0px);
+  }
+  html,body{height:100%;overflow:hidden;background:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif;}
+  /* ── SCREENS ── */
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:opacity .22s ease;}
+  .screen.active{opacity:1;pointer-events:auto;}
+
+  /* ── HOME ── */
+  #s-home{align-items:center;justify-content:center;gap:0;background:linear-gradient(160deg,#f0fdf4 0%,#fff 60%);}
+  .home-icon{font-size:72px;margin-bottom:16px;}
+  .home-title{font-size:32px;font-weight:700;color:var(--text);letter-spacing:-.5px;}
+  .home-sub{font-size:15px;color:var(--text-sub);margin:6px 0 36px;}
+  .btn-main{background:var(--green);color:#fff;border:none;border-radius:100px;padding:17px 0;font-size:17px;font-weight:600;width:80%;cursor:pointer;letter-spacing:-.2px;transition:transform .1s,opacity .1s;}
+  .btn-main:active{transform:scale(.97);opacity:.9;}
+  .home-hint{font-size:13px;color:var(--text-sub);margin-top:18px;text-align:center;line-height:1.6;max-width:260px;}
+  .pwa-hint{font-size:12px;color:var(--text-sub);margin-top:10px;text-align:center;padding:10px 16px;background:#f0fdf4;border-radius:12px;line-height:1.6;max-width:280px;}
+
+  /* ── SWIPE ── */
+  #s-swipe{background:#f9fafb;}
+  .swipe-header{padding:calc(var(--safe-top) + 12px) 20px 10px;display:flex;align-items:center;justify-content:space-between;}
+  .swipe-logo{font-size:20px;font-weight:700;color:var(--text);}
+  .swipe-counter{font-size:14px;color:var(--text-sub);font-weight:500;}
+  .progress-track{height:3px;background:var(--gray-mid);margin:0 20px 0;}
+  .progress-bar{height:3px;background:var(--green);border-radius:2px;transition:width .3s;}
+  .card-stack{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:16px 20px 0;}
+  /* ghost card behind */
+  .card-ghost{position:absolute;width:calc(100% - 40px);max-width:380px;height:88%;background:#fff;border-radius:var(--radius);transform:scale(.94) translateY(10px);box-shadow:var(--card-shadow);z-index:0;}
+  .recipe-card{position:relative;width:100%;max-width:380px;height:100%;background:#fff;border-radius:var(--radius);box-shadow:var(--card-shadow);overflow:hidden;cursor:grab;user-select:none;z-index:2;display:flex;flex-direction:column;}
+  .recipe-card:active{cursor:grabbing;}
+  .card-top{flex:1;padding:24px 22px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden;}
+  .card-category{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:4px 12px;border-radius:100px;}
+  .cat-fruehstueck{background:#fef9c3;color:#854d0e;}
+  .cat-mittagessen{background:#dbeafe;color:#1e40af;}
+  .cat-abendessen{background:#ede9fe;color:#5b21b6;}
+  .cat-snack{background:#dcfce7;color:#166534;}
+  .card-name{font-size:24px;font-weight:700;color:var(--text);line-height:1.2;letter-spacing:-.3px;}
+  .card-time{font-size:13px;color:var(--text-sub);display:flex;align-items:center;gap:4px;}
+  .card-macros{display:flex;gap:8px;flex-wrap:wrap;}
+  .mpill{background:var(--gray);border-radius:100px;padding:5px 12px;font-size:13px;color:var(--text-sub);}
+  .mpill b{color:var(--text);font-weight:600;}
+  .card-divider{height:1px;background:var(--gray);margin:0 22px;}
+  .card-tip{padding:14px 22px;font-size:13px;color:var(--text-sub);line-height:1.6;}
+  .card-ingredients{padding:0 22px 20px;display:flex;flex-direction:column;gap:5px;}
+  .card-ing-title{font-size:12px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+  .ing-item{font-size:13px;color:var(--text);display:flex;gap:7px;align-items:flex-start;}
+  .ing-dot{width:5px;height:5px;border-radius:50%;background:var(--green);flex-shrink:0;margin-top:5px;}
+
+  /* stamps */
+  .stamp{position:absolute;top:28px;padding:7px 16px;border-radius:10px;border:3px solid;font-size:26px;font-weight:800;opacity:0;pointer-events:none;z-index:10;letter-spacing:1px;}
+  .stamp-yes{right:22px;color:#16a34a;border-color:#16a34a;transform:rotate(15deg);}
+  .stamp-no{left:22px;color:#ef4444;border-color:#ef4444;transform:rotate(-15deg);}
+
+  /* action buttons */
+  .action-row{display:flex;align-items:center;justify-content:center;gap:22px;padding:16px 20px calc(var(--safe-bot) + 20px);}
+  .act-btn{border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .12s,box-shadow .12s;flex-shrink:0;}
+  .act-btn:active{transform:scale(.92);}
+  .btn-no{width:62px;height:62px;background:#fff;box-shadow:0 2px 16px rgba(239,68,68,.18);}
+  .btn-yes{width:72px;height:72px;background:var(--green);box-shadow:0 4px 20px rgba(34,197,94,.35);}
+  .btn-undo{width:48px;height:48px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.08);}
+  .act-icon-no{color:#ef4444;font-size:26px;}
+  .act-icon-yes{color:#fff;font-size:30px;}
+  .act-icon-undo{color:var(--text-sub);font-size:20px;}
+  .hint-row{text-align:center;font-size:12px;color:var(--gray-mid);padding-bottom:4px;}
+
+  /* done screen overlay */
+  #s-done{background:#f9fafb;}
+  .done-header{padding:calc(var(--safe-top)+16px) 20px 0;display:flex;align-items:center;gap:12px;}
+  .done-title{font-size:22px;font-weight:700;color:var(--text);}
+  .done-tabs{display:flex;padding:16px 20px 0;gap:0;border-bottom:1px solid var(--gray);}
+  .dtab{flex:1;text-align:center;padding:10px 4px 12px;font-size:14px;font-weight:500;color:var(--text-sub);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;}
+  .dtab.on{color:var(--green-dark);border-bottom-color:var(--green);}
+  .tab-content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 20px calc(var(--safe-bot)+20px);}
+
+  /* match cards */
+  .match-card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 8px rgba(0,0,0,.06);}
+  .match-card.fav{border:2px solid var(--green);}
+  .match-emoji-box{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
+  .match-info{flex:1;min-width:0;}
+  .match-name{font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .match-sub{font-size:12px;color:var(--text-sub);margin-top:2px;}
+  .fav-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--gray-mid);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;flex-shrink:0;transition:all .15s;}
+  .fav-btn.on{background:var(--green-light);border-color:var(--green);}
+
+  /* week */
+  .week-card{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 8px rgba(0,0,0,.06);}
+  .week-day{font-size:12px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+  .week-meals{display:flex;flex-direction:column;gap:5px;}
+  .week-meal{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);}
+  .meal-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+  /* shopping */
+  .shop-section{margin-bottom:20px;}
+  .shop-section-title{font-size:12px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+  .shop-item{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--gray);}
+  .shop-check{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--gray-mid);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;}
+  .shop-check.on{background:var(--green);border-color:var(--green);}
+  .shop-check.on::after{content:'✓';color:#fff;font-size:13px;font-weight:700;}
+  .shop-label{font-size:14px;color:var(--text);transition:opacity .15s;}
+  .shop-label.done{text-decoration:line-through;opacity:.4;}
+
+  /* empty */
+  .empty{text-align:center;padding:40px 20px;color:var(--text-sub);font-size:14px;line-height:1.7;}
+  .empty-big{font-size:42px;margin-bottom:12px;}
+
+  /* finish CTA */
+  .finish-cta{position:absolute;bottom:calc(var(--safe-bot)+20px);left:20px;right:20px;background:var(--green);color:#fff;border:none;border-radius:100px;padding:17px;font-size:17px;font-weight:600;cursor:pointer;box-shadow:0 4px 20px rgba(34,197,94,.4);}
+  .finish-cta:active{transform:scale(.97);}
+
+  /* no-more */
+  .no-more{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;}
+  .no-more-emoji{font-size:64px;}
+  .no-more-title{font-size:22px;font-weight:700;color:var(--text);}
+  .no-more-sub{font-size:14px;color:var(--text-sub);text-align:center;line-height:1.6;max-width:240px;}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div class="screen active" id="s-home">
+  <div class="home-icon">🥗</div>
+  <div class="home-title">RecipeMatch</div>
+  <div class="home-sub">Swipt. Matched. Kocht.</div>
+  <button class="btn-main" onclick="startSwiping()">Los geht's ✨</button>
+  <p class="home-hint">22 gesunde Rezepte für dich –<br>optimiert zum Stillen & Abnehmen.</p>
+  <p class="pwa-hint">📱 Als iPhone-App speichern:<br>Teilen → "Zum Home-Bildschirm"</p>
+</div>
+
+<!-- SWIPE -->
+<div class="screen" id="s-swipe">
+  <div class="swipe-header">
+    <div class="swipe-logo">🥗 RecipeMatch</div>
+    <div class="swipe-counter" id="swipe-counter">1 / 22</div>
+  </div>
+  <div class="progress-track"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+  <div class="card-stack" id="card-stack">
+    <div class="card-ghost" id="card-ghost"></div>
+    <div class="recipe-card" id="recipe-card">
+      <span class="stamp stamp-yes" id="stamp-yes">YEAH!</span>
+      <span class="stamp stamp-no" id="stamp-no">NOPE</span>
+      <div id="card-body"></div>
+    </div>
+    <div class="no-more" id="no-more" style="display:none;">
+      <div class="no-more-emoji">🎉</div>
+      <div class="no-more-title">Fertig geswipt!</div>
+      <div class="no-more-sub">Schau dir jetzt deine Matches an!</div>
+      <button class="btn-main" style="margin-top:8px;" onclick="showDone()">Meine Matches →</button>
+    </div>
+  </div>
+  <div class="hint-row" id="hint-row">← ablehnen &nbsp;·&nbsp; mögen →</div>
+  <div class="action-row" id="action-row">
+    <button class="act-btn btn-undo" onclick="undoSwipe()" title="Rückgängig">↩</button>
+    <button class="act-btn btn-no" onclick="doSwipe(false)" aria-label="Ablehnen">
+      <span class="act-icon-no">✕</span>
+    </button>
+    <button class="act-btn btn-yes" onclick="doSwipe(true)" aria-label="Mögen">
+      <span class="act-icon-yes">♥</span>
+    </button>
+  </div>
+</div>
+
+<!-- DONE / RESULTS -->
+<div class="screen" id="s-done">
+  <div class="done-header">
+    <button style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text-sub);padding:0 8px 0 0;" onclick="showHome()">‹</button>
+    <div class="done-title" id="done-title">Deine Matches</div>
+  </div>
+  <div class="done-tabs">
+    <div class="dtab on" id="tab-btn-matches" onclick="switchTab('matches')">Matches</div>
+    <div class="dtab" id="tab-btn-week" onclick="switchTab('week')">Wochenplan</div>
+    <div class="dtab" id="tab-btn-shop" onclick="switchTab('shop')">Einkauf</div>
+  </div>
+  <div class="tab-content" id="tab-matches"></div>
+  <div class="tab-content" id="tab-week" style="display:none;"></div>
+  <div class="tab-content" id="tab-shop" style="display:none;"></div>
+</div>
+
+<script>
+const RECIPES = [
+  {name:"Overnight Oats",cat:"fruehstueck",label:"Frühstück",emoji:"🌙",kcal:480,protein:30,carbs:52,fat:12,time:"10 Min.",tip:"Omega-3 durch Hanfsamen – super fürs Stillen.",ingredients:["80g Haferflocken","200g griechischer Joghurt","1 EL Hanfsamen","100g Beeren","1 TL Honig"]},
+  {name:"Scrambled Eggs & Spinat",cat:"fruehstueck",label:"Frühstück",emoji:"🥚",kcal:390,protein:28,carbs:18,fat:22,time:"15 Min.",tip:"Eisen aus Spinat + Vitamin C: perfekte Kombo.",ingredients:["3 Eier","80g Babyspinat","40g Feta","1 Scheibe Vollkornbrot","Olivenöl"]},
+  {name:"Avocado-Ei-Toast",cat:"fruehstueck",label:"Frühstück",emoji:"🥑",kcal:440,protein:22,carbs:34,fat:24,time:"15 Min.",tip:"Gesunde Fette unterstützen die Vitaminaufnahme.",ingredients:["2 Scheiben Sauerteig","1 Avocado","2 Eier","Chiliflocken","Zitronensaft"]},
+  {name:"Bananen-Protein-Pancakes",cat:"fruehstueck",label:"Frühstück",emoji:"🥞",kcal:460,protein:32,carbs:50,fat:10,time:"20 Min.",tip:"Post-Workout: Carbs + Protein in einem.",ingredients:["1 Banane","3 Eier","30g Proteinpulver","50g Haferflocken","1 TL Backpulver"]},
+  {name:"Joghurt-Bowl mit Granola",cat:"fruehstueck",label:"Frühstück",emoji:"🫙",kcal:420,protein:24,carbs:48,fat:14,time:"5 Min.",tip:"Antioxidantien aus Granatapfel für Regeneration.",ingredients:["250g griechischer Joghurt","40g Granola","1 EL Mandelmus","Granatapfelkerne","Leinsamen"]},
+  {name:"Rührei mit Tomaten",cat:"fruehstueck",label:"Frühstück",emoji:"🍅",kcal:360,protein:24,carbs:14,fat:20,time:"12 Min.",tip:"Schnell, proteinreich, sättigend.",ingredients:["3 Eier","150g Cherrytomaten","Schnittlauch","1 TL Butter","Vollkornbrot"]},
+  {name:"Buddha Bowl Kichererbsen",cat:"mittagessen",label:"Mittagessen",emoji:"🥣",kcal:550,protein:28,carbs:62,fat:18,time:"25 Min.",tip:"Vollständige Aminosäuren – ideal zum Vorkochen.",ingredients:["120g Quinoa","200g Kichererbsen","150g Brokkoli","Tahini","Zitrone"]},
+  {name:"Griechischer Linsen-Salat",cat:"mittagessen",label:"Mittagessen",emoji:"🫒",kcal:480,protein:26,carbs:54,fat:14,time:"15 Min.",tip:"Kein Kochen nötig – perfekt wenn Zeit knapp ist.",ingredients:["200g Linsen","100g Feta","Tomaten","Gurke","Oliven","Olivenöl"]},
+  {name:"Hummus-Wrap",cat:"mittagessen",label:"Mittagessen",emoji:"🌯",kcal:510,protein:22,carbs:60,fat:16,time:"20 Min.",tip:"Kalt genauso lecker – ideal zum Mitnehmen.",ingredients:["2 Vollkorn-Tortillas","4 EL Hummus","Zucchini","Paprika","Rucola","Feta"]},
+  {name:"Zucchini-Omelett",cat:"mittagessen",label:"Mittagessen",emoji:"🍳",kcal:380,protein:28,carbs:12,fat:22,time:"20 Min.",tip:"Auch kalt aus dem Kühlschrank noch lecker.",ingredients:["3 Eier","1 Zucchini","40g Parmesan","Knoblauch","Basilikum"]},
+  {name:"Süßkartoffel-Eintopf",cat:"mittagessen",label:"Mittagessen",emoji:"🍠",kcal:530,protein:24,carbs:72,fat:12,time:"30 Min.",tip:"Meal-Prep: schmeckt am nächsten Tag noch besser.",ingredients:["1 Süßkartoffel","200g Kichererbsen","Tomatensauce","Kurkuma","Knoblauch"]},
+  {name:"Caprese-Vollkornsandwich",cat:"mittagessen",label:"Mittagessen",emoji:"🥪",kcal:430,protein:20,carbs:50,fat:16,time:"10 Min.",tip:"Schnell und sättigend für stressige Tage.",ingredients:["2 Scheiben Vollkornbrot","Mozzarella","Tomaten","Basilikum","Olivenöl"]},
+  {name:"Linsen-Dal",cat:"abendessen",label:"Abendessen",emoji:"🫕",kcal:520,protein:26,carbs:68,fat:10,time:"30 Min.",tip:"Eisen aus Linsen – wichtig nach der Geburt.",ingredients:["150g rote Linsen","1 Süßkartoffel","Kokosmilch","Kurkuma","Ingwer"]},
+  {name:"Tofu-Gemüse-Pfanne",cat:"abendessen",label:"Abendessen",emoji:"🥢",kcal:490,protein:28,carbs:55,fat:14,time:"25 Min.",tip:"Tofu vorher pressen = viel knuspriger.",ingredients:["200g Tofu","Zucchini","Paprika","Sojasoße","Basmatireis","Sesamöl"]},
+  {name:"Lachs mit Linsen",cat:"abendessen",label:"Abendessen",emoji:"🐟",kcal:580,protein:48,carbs:32,fat:22,time:"25 Min.",tip:"DHA aus Lachs fördert die Gehirnentwicklung des Babys.",ingredients:["180g Lachs","150g Linsen","200g Brokkoli","Senf","Dill"]},
+  {name:"Tempeh-Bolognese",cat:"abendessen",label:"Abendessen",emoji:"🍝",kcal:570,protein:34,carbs:72,fat:14,time:"35 Min.",tip:"Fermentiert = gut für die Darmflora.",ingredients:["200g Tempeh","Vollkornnudeln","Tomatensauce","Karotte","Sellerie"]},
+  {name:"Shakshuka",cat:"abendessen",label:"Abendessen",emoji:"🍳",kcal:420,protein:28,carbs:32,fat:18,time:"25 Min.",tip:"Einpfannengericht – wenig Aufwand, viel Geschmack.",ingredients:["4 Eier","Tomatensauce","Paprika","Feta","Kreuzkümmel"]},
+  {name:"Quinoa-Gemüse-Auflauf",cat:"abendessen",label:"Abendessen",emoji:"🫙",kcal:510,protein:26,carbs:60,fat:16,time:"40 Min.",tip:"Abends vorbereiten, mittags mitnehmen.",ingredients:["150g Quinoa","Zucchini","Paprika","Mozzarella","2 Eier","Milch"]},
+  {name:"Schwarze Bohnen Tacos",cat:"abendessen",label:"Abendessen",emoji:"🌮",kcal:540,protein:26,carbs:70,fat:14,time:"20 Min.",tip:"Bohnen + Mais = vollständige Aminosäuren.",ingredients:["200g schwarze Bohnen","Maistortillas","Avocado","Mais","Limette"]},
+  {name:"Edamame-Snack",cat:"snack",label:"Snack",emoji:"🫛",kcal:200,protein:17,carbs:14,fat:8,time:"8 Min.",tip:"Einer der proteinreichsten Snacks überhaupt.",ingredients:["200g Edamame","Meersalz","Chiliflocken","Zitronensaft"]},
+  {name:"Protein-Smoothie",cat:"snack",label:"Snack",emoji:"🥤",kcal:310,protein:26,carbs:38,fat:6,time:"5 Min.",tip:"Gefrorene Banane macht den Smoothie sämig.",ingredients:["1 gefrorene Banane","250ml Hafermilch","Proteinpulver","Hanfsamen"]},
+  {name:"Quark-Gemüse-Dip",cat:"snack",label:"Snack",emoji:"🥕",kcal:190,protein:18,carbs:16,fat:4,time:"10 Min.",tip:"Proteinreich, kein Aufwand, stillfreundlich.",ingredients:["200g Magerquark","Schnittlauch","Dill","Karotte","Gurke","Paprika"]},
+];
+
+const CAT_COLORS = {fruehstueck:'cat-fruehstueck',mittagessen:'cat-mittagessen',abendessen:'cat-abendessen',snack:'cat-snack'};
+const MEAL_COLORS = {fruehstueck:'#f59e0b',mittagessen:'#3b82f6',abendessen:'#8b5cf6',snack:'#22c55e'};
+const DAYS = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+
+let idx = 0;
+let liked = [];
+let history = [];
+let favorites = new Set();
+let checks = new Set();
+let touchStartX = 0, touchStartY = 0, dragging = false, curX = 0;
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function showHome(){ idx=0; liked=[]; history=[]; favorites.clear(); checks.clear(); showScreen('s-home'); }
+function startSwiping(){ idx=0; liked=[]; history=[]; renderCard(); showScreen('s-swipe'); }
+function showDone(){ buildDone(); showScreen('s-done'); switchTab('matches'); }
+
+function renderCard(){
+  const card = document.getElementById('recipe-card');
+  const noMore = document.getElementById('no-more');
+  const actionRow = document.getElementById('action-row');
+  const hintRow = document.getElementById('hint-row');
+  const ghost = document.getElementById('card-ghost');
+
+  if(idx >= RECIPES.length){
+    card.style.display = 'none';
+    ghost.style.display = 'none';
+    noMore.style.display = 'flex';
+    actionRow.style.display = 'none';
+    hintRow.style.display = 'none';
+    return;
+  }
+  card.style.display = 'flex';
+  noMore.style.display = 'none';
+  actionRow.style.display = 'flex';
+  hintRow.style.display = 'block';
+  ghost.style.display = 'block';
+
+  card.style.transform = 'none';
+  card.style.opacity = '1';
+  card.style.transition = 'none';
+  document.getElementById('stamp-yes').style.opacity = '0';
+  document.getElementById('stamp-no').style.opacity = '0';
+
+  const r = RECIPES[idx];
+  document.getElementById('card-body').innerHTML = `
+    <div class="card-top">
+      <div><span class="card-category ${CAT_COLORS[r.cat]}">${r.emoji} ${r.label}</span></div>
+      <div class="card-name">${r.name}</div>
+      <div class="card-time">⏱ ${r.time}</div>
+      <div class="card-macros">
+        <div class="mpill"><b>${r.kcal}</b> kcal</div>
+        <div class="mpill"><b>${r.protein}g</b> Protein</div>
+        <div class="mpill"><b>${r.carbs}g</b> Carbs</div>
+        <div class="mpill"><b>${r.fat}g</b> Fett</div>
+      </div>
+    </div>
+    <div class="card-divider"></div>
+    <div class="card-tip">💡 ${r.tip}</div>
+    <div class="card-ingredients">
+      <div class="card-ing-title">Zutaten</div>
+      ${r.ingredients.map(i=>`<div class="ing-item"><div class="ing-dot"></div>${i}</div>`).join('')}
+    </div>
+  `;
+
+  document.getElementById('swipe-counter').textContent = `${idx+1} / ${RECIPES.length}`;
+  document.getElementById('progress-bar').style.width = `${(idx/RECIPES.length)*100}%`;
+  setupSwipe();
+}
+
+function setupSwipe(){
+  const card = document.getElementById('recipe-card');
+  card.ontouchstart = e=>{
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    dragging = true;
+    card.style.transition = 'none';
+  };
+  card.ontouchmove = e=>{
+    if(!dragging) return;
+    e.preventDefault();
+    curX = e.touches[0].clientX - touchStartX;
+    const rot = curX * 0.07;
+    card.style.transform = `translateX(${curX}px) rotate(${rot}deg)`;
+    updateStamps(curX);
+  };
+  card.ontouchend = ()=>{
+    dragging = false;
+    if(curX > 90) doSwipe(true);
+    else if(curX < -90) doSwipe(false);
+    else { card.style.transition='transform .3s ease'; card.style.transform='none'; updateStamps(0); }
+  };
+  card.onmousedown = e=>{ touchStartX=e.clientX; dragging=true; card.style.transition='none'; };
+  window.onmousemove = e=>{
+    if(!dragging) return;
+    curX = e.clientX - touchStartX;
+    card.style.transform = `translateX(${curX}px) rotate(${curX*.07}deg)`;
+    updateStamps(curX);
+  };
+  window.onmouseup = ()=>{
+    if(!dragging) return;
+    dragging = false;
+    if(curX>90) doSwipe(true);
+    else if(curX<-90) doSwipe(false);
+    else { document.getElementById('recipe-card').style.transition='transform .3s ease'; document.getElementById('recipe-card').style.transform='none'; updateStamps(0); }
+  };
+}
+
+function updateStamps(x){
+  const yes = document.getElementById('stamp-yes');
+  const no = document.getElementById('stamp-no');
+  if(x > 30){ yes.style.opacity = Math.min((x-30)/80,1); no.style.opacity=0; }
+  else if(x < -30){ no.style.opacity = Math.min((-x-30)/80,1); yes.style.opacity=0; }
+  else { yes.style.opacity=0; no.style.opacity=0; }
+}
+
+function doSwipe(isLike){
+  const card = document.getElementById('recipe-card');
+  history.push({idx, isLike});
+  if(isLike) liked.push(idx);
+  card.style.transition = 'transform .38s ease, opacity .38s ease';
+  card.style.transform = `translateX(${isLike?500:-500}px) rotate(${isLike?20:-20}deg)`;
+  card.style.opacity = '0';
+  updateStamps(isLike ? 200 : -200);
+  setTimeout(()=>{ idx++; renderCard(); }, 380);
+}
+
+function undoSwipe(){
+  if(!history.length) return;
+  const last = history.pop();
+  if(last.isLike) liked = liked.filter(i=>i!==last.idx);
+  idx = last.idx;
+  renderCard();
+}
+
+// ── RESULTS ──
+function buildDone(){
+  document.getElementById('done-title').textContent = `${liked.length} Matches 🎉`;
+  buildMatches();
+  buildWeek();
+  buildShop();
+}
+
+function buildMatches(){
+  const favs = [...favorites];
+  const sorted = [...liked].sort((a,b)=> (favorites.has(b)?1:0)-(favorites.has(a)?1:0));
+  const el = document.getElementById('tab-matches');
+  if(!liked.length){ el.innerHTML=`<div class="empty"><div class="empty-big">😅</div>Keine Matches – versuch's nochmal!</div>`; return; }
+  el.innerHTML = `
+    <p style="font-size:13px;color:var(--text-sub);margin-bottom:14px;">Tippe ♥ um Favoriten zu markieren – daraus wird dein Wochenplan.</p>
+    ${sorted.map(i=>{
+      const r = RECIPES[i];
+      const isFav = favorites.has(i);
+      return `<div class="match-card ${isFav?'fav':''}" id="mc-${i}">
+        <div class="match-emoji-box" style="background:${MEAL_COLORS[r.cat]}22;">${r.emoji}</div>
+        <div class="match-info">
+          <div class="match-name">${r.name}</div>
+          <div class="match-sub">${r.label} · ${r.kcal} kcal · ${r.protein}g Protein</div>
+        </div>
+        <button class="fav-btn ${isFav?'on':''}" onclick="toggleFav(${i})" aria-label="Favorit">${isFav?'♥':'♡'}</button>
+      </div>`;
+    }).join('')}
+  `;
+}
+
+function toggleFav(i){
+  if(favorites.has(i)) favorites.delete(i);
+  else favorites.add(i);
+  buildMatches();
+  buildWeek();
+  buildShop();
+}
+
+function buildWeek(){
+  const favList = liked.filter(i=>favorites.has(i)).map(i=>RECIPES[i]);
+  const allList = liked.map(i=>RECIPES[i]);
+  const pool = favList.length >= 3 ? favList : allList;
+  const el = document.getElementById('tab-week');
+  if(!pool.length){ el.innerHTML=`<div class="empty"><div class="empty-big">📅</div>Markiere erst Favoriten in den Matches!</div>`; return; }
+  const bycat = t=>pool.filter(r=>r.cat===t);
+  el.innerHTML = DAYS.map((day,i)=>{
+    const frueh = bycat('fruehstueck')[i % Math.max(bycat('fruehstueck').length,1)];
+    const mittag = bycat('mittagessen')[i % Math.max(bycat('mittagessen').length,1)];
+    const abend = bycat('abendessen')[i % Math.max(bycat('abendessen').length,1)];
+    const snack = bycat('snack')[i % Math.max(bycat('snack').length,1)];
+    const meals = [
+      frueh ? {label:'Frühstück',name:frueh.emoji+' '+frueh.name,color:'#f59e0b'} : null,
+      mittag ? {label:'Mittagessen',name:mittag.emoji+' '+mittag.name,color:'#3b82f6'} : null,
+      abend ? {label:'Abendessen',name:abend.emoji+' '+abend.name,color:'#8b5cf6'} : null,
+      snack ? {label:'Snack',name:snack.emoji+' '+snack.name,color:'#22c55e'} : null,
+    ].filter(Boolean);
+    return `<div class="week-card">
+      <div class="week-day">${day}</div>
+      <div class="week-meals">${meals.map(m=>`
+        <div class="week-meal">
+          <div class="meal-dot" style="background:${m.color}"></div>
+          <span style="font-size:12px;color:var(--text-sub);width:80px;flex-shrink:0;">${m.label}</span>
+          <span>${m.name}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildShop(){
+  const src = favorites.size > 0 ? liked.filter(i=>favorites.has(i)) : liked;
+  const el = document.getElementById('tab-shop');
+  if(!src.length){ el.innerHTML=`<div class="empty"><div class="empty-big">🛒</div>Keine Matches zum Einkaufen.</div>`; return; }
+  const bycat = {};
+  src.forEach(i=>{
+    const r = RECIPES[i];
+    const cat = r.label;
+    if(!bycat[cat]) bycat[cat]=[];
+    r.ingredients.forEach(ing=>{ if(!bycat[cat].includes(ing)) bycat[cat].push(ing); });
+  });
+  el.innerHTML = Object.keys(bycat).map(cat=>`
+    <div class="shop-section">
+      <div class="shop-section-title">${cat}</div>
+      ${bycat[cat].map((ing,j)=>{
+        const key=cat+'-'+j;
+        const on = checks.has(key);
+        return `<div class="shop-item">
+          <div class="shop-check ${on?'on':''}" id="chk-${key}" onclick="toggleCheck('${key}')"></div>
+          <span class="shop-label ${on?'done':''}" id="lbl-${key}">${ing}</span>
+        </div>`;
+      }).join('')}
+    </div>`).join('');
+}
+
+function toggleCheck(key){
+  if(checks.has(key)){ checks.delete(key); } else { checks.add(key); }
+  const chk = document.getElementById('chk-'+key);
+  const lbl = document.getElementById('lbl-'+key);
+  if(checks.has(key)){ chk.classList.add('on'); lbl.classList.add('done'); }
+  else { chk.classList.remove('on'); lbl.classList.remove('done'); }
+}
+
+function switchTab(tab){
+  ['matches','week','shop'].forEach(t=>{
+    document.getElementById('tab-btn-'+t).classList.toggle('on', t===tab);
+    document.getElementById('tab-'+t).style.display = t===tab?'block':'none';
+  });
+}
+
+// service worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
