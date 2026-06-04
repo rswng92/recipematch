@@ -135,6 +135,28 @@
   .no-more-emoji{font-size:64px;}
   .no-more-title{font-size:22px;font-weight:700;color:var(--text);}
   .no-more-sub{font-size:14px;color:var(--text-sub);text-align:center;line-height:1.6;max-width:240px;}
+  .detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:100;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s ease;}
+  .detail-overlay.open{opacity:1;pointer-events:auto;}
+  .detail-sheet{background:#fff;border-radius:24px 24px 0 0;width:100%;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 40px;transform:translateY(100%);transition:transform .3s ease;}
+  .detail-overlay.open .detail-sheet{transform:translateY(0);}
+  .detail-handle{width:36px;height:4px;background:var(--gray-mid);border-radius:2px;margin:12px auto 0;}
+  .detail-head{padding:18px 22px 12px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+  .detail-title{font-size:22px;font-weight:700;color:var(--text);line-height:1.2;flex:1;}
+  .detail-close{width:30px;height:30px;border-radius:50%;background:var(--gray);border:none;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--text);}
+  .detail-macros{display:flex;gap:8px;flex-wrap:wrap;padding:0 22px 16px;}
+  .detail-macro{background:var(--gray);border-radius:12px;padding:8px 14px;font-size:12px;color:var(--text-sub);text-align:center;min-width:60px;}
+  .detail-macro b{display:block;font-size:17px;font-weight:700;color:var(--text);margin-bottom:2px;}
+  .detail-section{padding:0 22px 16px;}
+  .detail-section-title{font-size:12px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;}
+  .detail-tip{background:var(--green-light);border-radius:12px;padding:12px 16px;font-size:13px;color:var(--green-dark);line-height:1.6;margin:0 22px 16px;}
+  .detail-step{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start;}
+  .step-num2{width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+  .step-txt{font-size:14px;color:var(--text);line-height:1.6;}
+  .detail-ing{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--gray);}
+  .ing-dot2{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0;}
+  .detail-actions{display:flex;gap:10px;padding:16px 22px 0;}
+  .detail-btn-no{flex:1;padding:14px;border-radius:100px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-size:16px;font-weight:600;cursor:pointer;}
+  .detail-btn-yes{flex:1;padding:14px;border-radius:100px;border:none;background:var(--green);color:#fff;font-size:16px;font-weight:600;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -170,7 +192,8 @@
       <button class="btn-main" style="margin-top:8px;" onclick="showDone()">Meine Matches →</button>
     </div>
   </div>
-  <div class="hint-row" id="hint-row">← ablehnen &nbsp;·&nbsp; mögen →</div>
+  <div style="text-align:center;font-size:11px;color:var(--gray-mid);padding-bottom:4px;" id="hint-row">← ablehnen &nbsp;·&nbsp; mögen →</div>
+  <div style="text-align:center;font-size:11px;color:var(--gray-mid);padding-bottom:6px;">Karte antippen für Details</div>
   <div class="action-row" id="action-row">
     <button class="act-btn btn-undo" onclick="undoSwipe()" title="Rückgängig">↩</button>
     <button class="act-btn btn-no" onclick="doSwipe(false)" aria-label="Ablehnen">
@@ -179,6 +202,14 @@
     <button class="act-btn btn-yes" onclick="doSwipe(true)" aria-label="Mögen">
       <span class="act-icon-yes">♥</span>
     </button>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="detail-overlay" id="detail-overlay" onclick="closeDetail(event)">
+  <div class="detail-sheet" id="detail-sheet">
+    <div class="detail-handle"></div>
+    <div id="detail-inner"></div>
   </div>
 </div>
 
@@ -235,7 +266,67 @@ let favorites = new Set();
 let checks = new Set();
 let touchStartX = 0, touchStartY = 0, dragging = false, curX = 0;
 
-function showScreen(id){
+const STEPS = {
+  0:["Haferflocken mit Joghurt und 100ml Milch mischen.","Hanfsamen und Honig unterrühren.","Über Nacht im Kühlschrank quellen lassen.","Morgens mit Beeren toppen, Ei dazu essen."],
+  1:["Eier verquirlen und würzen.","Spinat in Olivenöl zusammenfallen lassen.","Eimasse dazugeben, bei niedriger Hitze rühren.","Feta drüber bröckeln, mit Brot servieren."],
+  2:["Brot toasten.","Avocado zerdrücken, mit Zitrone und Salz würzen.","Eier pochieren: Wasser mit Essig simmern, Ei 3–4 Min. ziehen lassen.","Avocado auf Toast, Ei drauf, würzen."],
+  3:["Banane zerdrücken.","Alle Zutaten zu glattem Teig vermengen.","Kleine Pancakes in beschichteter Pfanne je 2–3 Min. pro Seite backen.","Mit Beeren und Ahornsirup servieren."],
+  4:["Joghurt in Schüssel geben.","Granola drüber streuen.","Mandelmus in kleinen Klecksen drauf.","Mit Granatapfel und Leinsamen toppen."],
+  5:["Eier verquirlen.","Tomaten halbieren, in Butter kurz anbraten.","Eimasse dazu, bei niedriger Hitze rühren.","Mit Schnittlauch und Brot servieren."],
+  6:["Quinoa kochen.","Kichererbsen würzen und 20 Min. bei 200° backen.","Brokkoli und Karotte dämpfen.","Tahini mit Zitronensaft zu Dressing rühren.","Alles zusammenstellen."],
+  7:["Linsen abgießen und abspülen.","Tomaten halbieren, Gurke würfeln.","Alles vermengen.","Mit Olivenöl, Zitrone und Oregano anmachen.","Feta und Oliven drüber."],
+  8:["Gemüse in der Pfanne grillen.","Tortillas mit Hummus bestreichen.","Rucola, Gemüse und Feta darauf verteilen.","Mit Dressing beträufeln, einrollen, halbieren."],
+  9:["Eier verquirlen, Parmesan und Gewürze unterrühren.","Zucchini reiben und ausdrücken, unter die Eimasse mischen.","In Pfanne bei mittlerer Hitze mit Deckel 5 Min. stocken lassen.","Mit Brot servieren."],
+  10:["Zwiebel und Knoblauch anbraten.","Gewürze 1 Min. mitrösten.","Süßkartoffel würfeln, mit Tomaten und 200ml Wasser dazu.","20 Min. köcheln bis weich, Kichererbsen dazu."],
+  11:["Brot toasten.","Mozzarella und Tomaten in Scheiben schneiden.","Auf Toast legen, Basilikum drüber.","Mit Olivenöl beträufeln, pfeffern."],
+  12:["Zwiebel und Knoblauch anbraten, Gewürze mitrösten.","Süßkartoffel würfeln, Linsen und Kokosmilch dazu.","200ml Wasser auffüllen, 20 Min. köcheln.","Mit Koriander und Limette abschmecken."],
+  13:["Tofu 30 Min. pressen, dann in Würfel schneiden.","Mit Sojasoße marinieren, scharf anbraten bis knusprig.","Gemüse in Streifen anbraten.","Alles vereinen, mit Sesamöl abschmecken, über Reis servieren."],
+  14:["Lachs je 3–4 Min. pro Seite braten.","Brokkoli dämpfen.","Linsen mit Senf und Zitrone abschmecken.","Anrichten, Dill drüber."],
+  15:["Tempeh grob zerkrümeln, scharf anbraten.","Gemüse fein würfeln, dazugeben.","Sojasoße und Tomaten dazu, 20 Min. köcheln.","Pasta al dente kochen, Sauce drüber."],
+  16:["Zwiebel, Knoblauch und Paprika anbraten.","Gewürze mitrösten, Tomaten dazu, 10 Min. köcheln.","4 Mulden drücken, je ein Ei hineingeben.","Deckel drauf, 5–7 Min. bis Eiweiß gestockt.","Feta und Petersilie drüber."],
+  17:["Quinoa kochen.","Gemüse würfeln und anbraten.","Quinoa und Gemüse in Auflaufform schichten.","Eier mit Milch verquirlen, drüber gießen.","Mozzarella drüber, 25 Min. bei 180° backen."],
+  18:["Bohnen mit Gewürzen in Pfanne erhitzen.","Avocado zerdrücken, mit Limette würzen.","Tortillas in trockener Pfanne erwärmen.","Alles belegen: Bohnen, Guacamole, Mais, Zwiebeln.","Mit Joghurt und Koriander toppen."],
+  19:["Edamame nach Packung kochen (ca. 5 Min.).","Abgießen, heiß auf Teller geben.","Salz, Chili und Zitronensaft drüber.","Aus der Schale herausessen."],
+  20:["Alle Zutaten in den Mixer.","30 Sek. mixen.","Sofort trinken oder in Flasche füllen."],
+  21:["Quark mit Zitrone, Kräutern, Salz und Pfeffer verrühren.","Gemüse in Stifte schneiden.","Dip in Schale, Gemüse drum herum anrichten."],
+};
+
+function showDetail(i){
+  const r = RECIPES[i];
+  const steps = STEPS[i] || [];
+  document.getElementById('detail-inner').innerHTML = `
+    <div class="detail-head">
+      <div class="detail-title">${r.emoji} ${r.name}</div>
+      <button class="detail-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-macros">
+      <div class="detail-macro"><b>${r.kcal}</b>kcal</div>
+      <div class="detail-macro"><b>${r.protein}g</b>Protein</div>
+      <div class="detail-macro"><b>${r.carbs}g</b>Carbs</div>
+      <div class="detail-macro"><b>${r.fat}g</b>Fett</div>
+      <div class="detail-macro"><b>${r.time}</b>Zeit</div>
+    </div>
+    <div class="detail-tip">💡 ${r.tip}</div>
+    <div class="detail-section">
+      <div class="detail-section-title">Zutaten</div>
+      ${r.ingredients.map(ing=>`<div class="detail-ing"><div class="ing-dot2"></div><span style="font-size:14px;color:var(--text);">${ing}</span></div>`).join('')}
+    </div>
+    ${steps.length ? `<div class="detail-section">
+      <div class="detail-section-title">Zubereitung</div>
+      ${steps.map((s,n)=>`<div class="detail-step"><div class="step-num2">${n+1}</div><div class="step-txt">${s}</div></div>`).join('')}
+    </div>` : ''}
+    <div class="detail-actions">
+      <button class="detail-btn-no" onclick="closeDetail();doSwipe(false)">✕ Nope</button>
+      <button class="detail-btn-yes" onclick="closeDetail();doSwipe(true)">♥ Yeah!</button>
+    </div>
+  `;
+  document.getElementById('detail-overlay').classList.add('open');
+}
+
+function closeDetail(e){
+  if(e && e.target !== document.getElementById('detail-overlay')) return;
+  document.getElementById('detail-overlay').classList.remove('open');
+}
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
 }
@@ -302,6 +393,7 @@ function setupSwipe(){
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
     dragging = true;
+    curX = 0;
     card.style.transition = 'none';
   };
   card.ontouchmove = e=>{
@@ -314,11 +406,13 @@ function setupSwipe(){
   };
   card.ontouchend = ()=>{
     dragging = false;
-    if(curX > 90) doSwipe(true);
+    const dist = Math.abs(curX);
+    if(dist < 8){ showDetail(idx); card.style.transition='transform .3s ease'; card.style.transform='none'; updateStamps(0); }
+    else if(curX > 90) doSwipe(true);
     else if(curX < -90) doSwipe(false);
     else { card.style.transition='transform .3s ease'; card.style.transform='none'; updateStamps(0); }
   };
-  card.onmousedown = e=>{ touchStartX=e.clientX; dragging=true; card.style.transition='none'; };
+  card.onmousedown = e=>{ touchStartX=e.clientX; curX=0; dragging=true; card.style.transition='none'; };
   window.onmousemove = e=>{
     if(!dragging) return;
     curX = e.clientX - touchStartX;
@@ -328,7 +422,9 @@ function setupSwipe(){
   window.onmouseup = ()=>{
     if(!dragging) return;
     dragging = false;
-    if(curX>90) doSwipe(true);
+    const dist = Math.abs(curX);
+    if(dist < 8){ showDetail(idx); document.getElementById('recipe-card').style.transition='transform .3s ease'; document.getElementById('recipe-card').style.transform='none'; updateStamps(0); }
+    else if(curX>90) doSwipe(true);
     else if(curX<-90) doSwipe(false);
     else { document.getElementById('recipe-card').style.transition='transform .3s ease'; document.getElementById('recipe-card').style.transform='none'; updateStamps(0); }
   };
