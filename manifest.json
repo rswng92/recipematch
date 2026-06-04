@@ -2,14 +2,16 @@
   "name": "RecipeMatch",
   "short_name": "RecipeMatch",
   "description": "Swipt durch Rezepte, finde deine Favoriten",
-  "start_url": "./index.html",
+  "start_url": "/recipematch/index.html",
+  "scope": "/recipematch/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "theme_color": "#22c55e",
   "orientation": "portrait",
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/recipematch/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/recipematch/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/recipematch/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable any" }
   ]
 }
